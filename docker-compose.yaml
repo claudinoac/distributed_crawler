@@ -1,0 +1,36 @@
+name: crawler
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["python", "api.py"]
+    ports:
+      - "6000:8000"
+    environment:
+      - SERVICE_NAME=api
+    volumes:
+      - ./api.py:/code/api.py:ro
+
+  executor:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: uvicorn executor:app --host 0.0.0.0 --port 9000
+    stdin_open: true
+    tty: true
+    environment:
+      - API_URL=http://api:9000
+      - SERVICE_NAME=crawler-executor
+      - LINKS_DIR=/app/data/links
+      - SERVICE_ID="{{.Task.Slot}}"
+    volumes:
+      - ./data/links:/app/data/links
+      - ./executor.py:/code/executor.py:ro
+    deploy:
+      replicas: 5
+  redis:
+    image: redis:alpine
+    restart: unless-stopped
+    ports:
+      - 6379
